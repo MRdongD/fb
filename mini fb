@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mini Social — Facebook-style clone</title>
+<link rel="icon" href="data:," />
+<style>
+  :root{
+    --bg:#f0f2f5; --card:#fff; --muted:#6b7280; --accent:#1877f2; --radius:12px;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:#111; min-height:100vh; display:flex; justify-content:center; padding:20px;}
+  .app{width:100%; max-width:980px;}
+  header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#2d88ff,#0063d1);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+  h1{font-size:18px;margin:0}
+  .auth {margin-left:auto; display:flex; gap:8px; align-items:center}
+  button{cursor:pointer}
+  .btn{background:var(--accent); color:#fff;border:0;padding:10px 12px;border-radius:8px;font-weight:600}
+  .btn.secondary{background:#e4e6eb;color:#050505}
+  .layout{display:grid;grid-template-columns:280px 1fr 280px;gap:16px}
+  @media (max-width:1000px){ .layout{grid-template-columns:1fr; } .right, .left {order:2} .feed {order:1} header{flex-wrap:wrap} .auth{width:100%;justify-content:flex-end} }
+  .card{background:var(--card); border-radius:var(--radius); padding:14px; box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+  /* left */
+  .left .profile{display:flex;gap:12px;align-items:center}
+  .avatar{width:56px;height:56px;border-radius:12px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-weight:700;color:#0f172a}
+  .muted{color:var(--muted);font-size:13px}
+  /* feed */
+  .composer{display:flex;gap:12px}
+  .composer textarea{flex:1;min-height:72px;border-radius:10px;border:1px solid #e6e9ee;padding:10px;font-size:14px;resize:none}
+  .fileInput{display:none}
+  .post{margin-top:12px;border-radius:12px;padding:12px;border:1px solid #eef2f6;background:white}
+  .post .meta{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+  .post .content{white-space:pre-wrap;margin-bottom:8px}
+  .post img{max-width:100%;border-radius:8px;margin-top:8px}
+  .actions{display:flex;gap:6px;border-top:1px solid #f1f3f5;padding-top:8px;margin-top:8px}
+  .pill{padding:8px 10px;border-radius:8px;background:#f0f2f5;font-weight:600}
+  .like.active{color:var(--accent)}
+  .comments{margin-top:8px}
+  .comment{display:flex;gap:8px;margin-top:8px}
+  .comment input{flex:1;padding:8px;border-radius:8px;border:1px solid #e6e9ee}
+  /* right */
+  .right .suggest{display:flex;flex-direction:column;gap:10px}
+  small{color:var(--muted)}
+  /* simple forms */
+  .form-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  input[type="text"], input[type="email"], input[type="password"], select {padding:8px;border-radius:8px;border:1px solid #e6e9ee;width:100%}
+  label{font-size:13px;color:#111}
+  .center{display:flex;justify-content:center}
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">MS</div>
+        <div><h1>Mini Social</h1><small class="muted">A Facebook-style clone (local demo)</small></div>
+      </div>
+
+      <div class="auth" id="authArea">
+        <!-- Filled by JS -->
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="left">
+        <div class="card">
+          <div class="profile" id="leftProfile">
+            <!-- profile summary -->
+          </div>
+          <hr style="margin:12px 0;border:none;border-top:1px solid #f2f4f7" />
+          <div>
+            <div style="font-weight:700">Shortcuts</div>
+            <div class="muted" style="margin-top:8px">Your local demo — data saved in browser storage.</div>
+          </div>
+        </div>
+      </div>
+
+      <main class="feed">
+        <div class="card">
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <div class="avatar" id="composerAvatar">U</div>
+            <div style="flex:1">
+              <div class="composer">
+                <textarea id="postText" placeholder="What's on your mind?"></textarea>
+              </div>
+              <div class="form-row" style="margin-top:10px;justify-content:space-between;align-items:center">
+                <div style="display:flex;gap:8px;align-items:center">
+                  <label class="pill" title="Attach image" style="cursor:pointer">
+                    <input type="file" id="postImage" class="fileInput" accept="image/*" />
+                    📷 Add Photo
+                  </label>
+                  <select id="privacy" style="padding:8px;border-radius:8px;border:1px solid #e6e9ee">
+                    <option value="public">Public</option>
+                    <option value="friends">Friends</option>
+                    <option value="onlyme">Only me</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <button class="btn secondary" id="clearComposer">Clear</button>
+                  <button class="btn" id="publishBtn">Post</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="feedList" style="margin-top:14px"></div>
+      </main>
+
+      <aside class="right">
+        <div class="card">
+          <div style="font-weight:700">Who is using?</div>
+          <div class="muted" id="statsArea" style="margin-top:8px"></div>
+          <hr style="margin:12px 0;border:none;border-top:1px solid #f2f4f7" />
+          <div style="font-weight:700">Actions</div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="pill" id="exportBtn">Export Data</button>
+            <button class="pill" id="importBtn">Import Data</button>
+            <button class="pill" id="resetBtn">Reset App</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- LOGIN / REGISTER MODAL area (simple inline forms) -->
+    <div id="modals" style="display:none"></div>
+  </div>
+
+<script>
+/*
+Mini Social — single-file demo.
+Features:
+- Simple client-only auth (username only) — no passwords (for demo).
+- Create posts (text + optional image as base64).
+- Like/unlike, comment, edit, delete (only by author).
+- Data persisted in localStorage under key "mini_social_v1".
+- Export/import JSON, reset app.
+- NOT secure for production (no real auth/encryption). This is a learning demo.
+*/
+
+/* ---------- Utilities ---------- */
+const STORAGE_KEY = 'mini_social_v1';
+function uid(prefix='id'){ return prefix + '_' + Math.random().toString(36).slice(2,9) }
+function now(){ return new Date().toISOString() }
+function loadState(){
+  try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {} } catch(e){ return {} }
+}
+function saveState(s){ localStorage.setItem(STORAGE_KEY, JSON.stringify(s)) }
+function download(filename, content){ const blob=new Blob([content],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); URL.revokeObjectURL(a.href); }
+
+/* ---------- Default data & boot ---------- */
+let state = loadState();
+if(!state.users) state = { users:[], sessions:{}, posts:[], settings:{}, createdAt: now() };
+saveState(state);
+
+// Active user stored in sessionStorage for demo convenience
+function getCurrentUser(){
+  const id = sessionStorage.getItem('mini_social_user');
+  return state.users.find(u => u.id === id) || null;
+}
+function setCurrentUser(user){
+  if(user) sessionStorage.setItem('mini_social_user', user.id);
+  else sessionStorage.removeItem('mini_social_user');
+}
+
+/* ---------- UI wiring ---------- */
+const authArea = document.getElementById('authArea');
+const leftProfile = document.getElementById('leftProfile');
+const composerAvatar = document.getElementById('composerAvatar');
+const publishBtn = document.getElementById('publishBtn');
+const postText = document.getElementById('postText');
+const postImageInput = document.getElementById('postImage');
+const feedList = document.getElementById('feedList');
+const statsArea = document.getElementById('statsArea');
+const clearComposerBtn = document.getElementById('clearComposer');
+
+function renderAuth(){
+  const user = getCurrentUser();
+  authArea.innerHTML = '';
+  if(user){
+    const elUser = document.createElement('div'); elUser.style.display='flex'; elUser.style.alignItems='center'; elUser.style.gap='10px';
+    const av = document.createElement('div'); av.className='avatar'; av.style.width='38px'; av.style.height='38px'; av.style.borderRadius='8px'; av.textContent = user.name.slice(0,1).toUpperCase();
+    const name = document.createElement('div'); name.innerHTML = `<div style="font-weight:700">${escapeHtml(user.name)}</div><div class="muted" style="font-size:12px">${escapeHtml(user.email||'')}</div>`;
+    elUser.appendChild(av); elUser.appendChild(name);
+    const btnLogout = document.createElement('button'); btnLogout.className='btn secondary'; btnLogout.textContent='Logout'; btnLogout.onclick = ()=>{ setCurrentUser(null); renderAll(); };
+    authArea.appendChild(elUser); authArea.appendChild(btnLogout);
+  } else {
+    const btnLogin = document.createElement('button'); btnLogin.className='btn'; btnLogin.textContent='Login / Register'; btnLogin.onclick = showAuthModal;
+    authArea.appendChild(btnLogin);
+  }
+}
+
+function renderLeft(){
+  const user = getCurrentUser();
+  leftProfile.innerHTML = '';
+  if(user){
+    const av = document.createElement('div'); av.className='avatar'; av.textContent = user.name.slice(0,1).toUpperCase();
+    const info = document.createElement('div'); info.innerHTML = `<div style="font-weight:700">${escapeHtml(user.name)}</div><div class="muted">${escapeHtml(user.email || '')}</div>`;
+    leftProfile.appendChild(av); leftProfile.appendChild(info);
+  } else {
+    leftProfile.innerHTML = `<div style="font-weight:700">Welcome Guest</div><div class="muted">Login to post, like and comment.</div>`;
+  }
+  composerAvatar.textContent = user ? user.name.slice(0,1).toUpperCase() : 'U';
+}
+
+/* ---------- Post operations ---------- */
+function publishPost(){
+  const user = getCurrentUser();
+  if(!user){ alert('Please login to post.'); return; }
+  const text = postText.value.trim();
+  const imgFile = postImageInput.files[0];
+  if(!text && !imgFile){ alert('Type something or attach a photo.'); return; }
+
+  // If image present, read as base64
+  if(imgFile){
+    const fr = new FileReader();
+    fr.onload = function(e){
+      const dataUrl = e.target.result;
+      createPost(text, dataUrl);
+    };
+    fr.readAsDataURL(imgFile);
+  } else {
+    createPost(text, null);
+  }
+}
+function createPost(text, imageData){
+  const user = getCurrentUser();
+  const post = {
+    id: uid('post'),
+    authorId: user.id,
+    authorName: user.name,
+    content: text,
+    image: imageData, // base64 or null
+    createdAt: now(),
+    likes: [], // array of userIds
+    comments: [] // {id, userId, userName, text, createdAt}
+  };
+  state.posts.unshift(post);
+  saveState(state);
+  postText.value = '';
+  postImageInput.value = '';
+  renderFeed();
+}
+function toggleLike(postId){
+  const user = getCurrentUser();
+  if(!user){ alert('Please login to like posts.'); return; }
+  const p = state.posts.find(x=>x.id===postId);
+  if(!p) return;
+  const idx = p.likes.indexOf(user.id);
+  if(idx === -1) p.likes.push(user.id); else p.likes.splice(idx,1);
+  saveState(state);
+  renderFeed();
+}
+function addComment(postId, text){
+  const user = getCurrentUser();
+  if(!user){ alert('Please login to comment.'); return; }
+  if(!text.trim()) return;
+  const p = state.posts.find(x=>x.id===postId);
+  if(!p) return;
+  p.comments.push({ id: uid('c'), userId: user.id, userName: user.name, text: text.trim(), createdAt: now() });
+  saveState(state);
+  renderFeed();
+}
+function deletePost(postId){
+  const p = state.posts.find(x=>x.id===postId);
+  const user = getCurrentUser();
+  if(!p) return;
+  if(!user || p.authorId !== user.id){ alert('Only the author can delete this post.'); return; }
+  if(!confirm('Delete this post?')) return;
+  state.posts = state.posts.filter(x=>x.id!==postId);
+  saveState(state);
+  renderFeed();
+}
+function editPost(postId){
+  const p = state.posts.find(x=>x.id===postId);
+  const user = getCurrentUser();
+  if(!p) return;
+  if(!user || p.authorId !== user.id){ alert('Only the author can edit this post.'); return; }
+  const newText = prompt('Edit your post text:', p.content);
+  if(newText === null) return;
+  p.content = newText;
+  p.editedAt = now();
+  saveState(state);
+  renderFeed();
+}
+
+/* ---------- Render feed ---------- */
+function renderFeed(){
+  feedList.innerHTML = '';
+  if(state.posts.length === 0){
+    feedList.innerHTML = `<div class="card"><div class="muted center">No posts yet — be the first to post!</div></div>`;
+    return;
+  }
+  state.posts.forEach(post => {
+    const p = document.createElement('div'); p.className='post card';
+    // meta
+    const meta = document.createElement('div'); meta.className='meta';
+    const av = document.createElement('div'); av.className='avatar'; av.style.width='38px'; av.style.height='38px'; av.style.borderRadius='8px'; av.textContent = post.authorName.slice(0,1).toUpperCase();
+    const metaInfo = document.createElement('div'); metaInfo.style.flex='1';
+    const time = new Date(post.createdAt).toLocaleString();
+    metaInfo.innerHTML = `<div style="font-weight:700">${escapeHtml(post.authorName)} ${post.editedAt?'<span class="muted" style="font-weight:600;font-size:12px"> • edited</span>':''}</div><div class="muted" style="font-size:12px">${time}</div>`;
+    meta.appendChild(av); meta.appendChild(metaInfo);
+
+    // content
+    const content = document.createElement('div'); content.className='content'; content.textContent = post.content || '';
+    // image
+    const imgWrap = document.createElement('div');
+    if(post.image){
+      const img = document.createElement('img'); img.src = post.image; img.alt = 'attached image';
+      imgWrap.appendChild(img);
+    }
+
+    // actions: like, comments, edit/delete
+    const actions = document.createElement('div'); actions.className='actions';
+    const likeBtn = document.createElement('button'); likeBtn.className='pill like'; likeBtn.textContent = `Like (${post.likes.length})`;
+    const currUser = getCurrentUser();
+    if(currUser && post.likes.includes(currUser.id)) likeBtn.classList.add('active');
+    likeBtn.onclick = ()=>toggleLike(post.id);
+
+    const commentBtn = document.createElement('button'); commentBtn.className='pill'; commentBtn.textContent = `Comments (${post.comments.length})`;
+    commentBtn.onclick = ()=>{ const el = document.getElementById('comments_'+post.id); if(el) el.style.display = el.style.display==='none'?'block':'none'; }
+
+    actions.appendChild(likeBtn); actions.appendChild(commentBtn);
+
+    // edit/delete for author
+    if(currUser && currUser.id === post.authorId){
+      const editBtn = document.createElement('button'); editBtn.className='pill'; editBtn.textContent='Edit'; editBtn.onclick = ()=>editPost(post.id);
+      const delBtn = document.createElement('button'); delBtn.className='pill'; delBtn.textContent='Delete'; delBtn.onclick = ()=>deletePost(post.id);
+      actions.appendChild(editBtn); actions.appendChild(delBtn);
+    }
+
+    // comments section
+    const comments = document.createElement('div'); comments.className='comments'; comments.id = 'comments_'+post.id;
+    comments.style.display = 'block';
+    post.comments.forEach(c=>{
+      const cm = document.createElement('div'); cm.className='comment';
+      const cav = document.createElement('div'); cav.className='avatar'; cav.style.width='34px'; cav.style.height='34px'; cav.style.borderRadius='6px'; cav.textContent = c.userName.slice(0,1).toUpperCase();
+      const cd = document.createElement('div'); cd.innerHTML = `<div style="font-weight:700;font-size:13px">${escapeHtml(c.userName)}</div><div class="muted" style="font-size:13px">${escapeHtml(c.text)}</div>`;
+      cm.appendChild(cav); cm.appendChild(cd);
+      comments.appendChild(cm);
+    });
+
+    // comment input
+    const commentRow = document.createElement('div'); commentRow.className='form-row'; commentRow.style.marginTop='8px';
+    const commentInput = document.createElement('input'); commentInput.placeholder='Write a comment...';
+    commentInput.onkeydown = (e)=>{ if(e.key==='Enter'){ addComment(post.id, commentInput.value); commentInput.value=''; } };
+    const cbtn = document.createElement('button'); cbtn.className='pill'; cbtn.textContent='Comment'; cbtn.onclick = ()=>{ addComment(post.id, commentInput.value); commentInput.value=''; };
+    commentRow.appendChild(commentInput); commentRow.appendChild(cbtn);
+    comments.appendChild(commentRow);
+
+    p.appendChild(meta); p.appendChild(content); p.appendChild(imgWrap); p.appendChild(actions); p.appendChild(comments);
+    feedList.appendChild(p);
+  });
+}
+
+/* ---------- Simple auth (client-only) ---------- */
+function showAuthModal(){
+  const html = `
+    <div style="max-width:420px;margin:20px auto;padding:18px;border-radius:12px;background:var(--card);box-shadow:0 10px 30px rgba(2,6,23,0.12)">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:700">Login or Register</div>
+        <div style="color:var(--muted);font-size:13px">Demo only — no password required</div>
+      </div>
+      <div style="margin-top:12px">
+        <label>Name</label>
+        <input id="auth_name" type="text" placeholder="e.g., Dhawa Lama" />
+        <label style="margin-top:8px">Email (optional)</label>
+        <input id="auth_email" type="email" placeholder="you@example.com" />
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+        <button id="auth_cancel" class="btn secondary">Cancel</button>
+        <button id="auth_ok" class="btn">Continue</button>
+      </div>
+    </div>
+  `;
+  const modal = document.createElement('div'); modal.innerHTML = html;
+  // simple overlay
+  const overlay = document.createElement('div');
+  overlay.style.position='fixed'; overlay.style.left=0; overlay.style.top=0; overlay.style.right=0; overlay.style.bottom=0; overlay.style.background='rgba(0,0,0,0.35)'; overlay.style.display='flex'; overlay.style.alignItems='center'; overlay.style.justifyContent='center'; overlay.style.zIndex=9999;
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+  document.getElementById('auth_cancel').onclick = ()=>{ document.body.removeChild(overlay); };
+  document.getElementById('auth_ok').onclick = ()=>{
+    const name = document.getElementById('auth_name').value.trim();
+    const email = document.getElementById('auth_email').value.trim();
+    if(!name){ alert('Enter your name'); return; }
+    // create or find user
+    let user = state.users.find(u => u.email && email && u.email.toLowerCase() === email.toLowerCase());
+    if(!user){
+      user = { id: uid('u'), name: name, email: email };
+      state.users.push(user);
+      saveState(state);
+    }
+    setCurrentUser(user);
+    document.body.removeChild(overlay);
+    renderAll();
+  };
+}
+
+/* ---------- Export / Import / Reset ---------- */
+document.getElementById('exportBtn').onclick = ()=>{
+  download('mini_social_export_' + (new Date().toISOString().slice(0,10)) + '.json', JSON.stringify(state, null, 2));
+};
+document.getElementById('importBtn').onclick = ()=>{
+  const input = document.createElement('input'); input.type='file'; input.accept='.json';
+  input.onchange = (e)=>{
+    const f = e.target.files[0]; if(!f) return;
+    const fr = new FileReader();
+    fr.onload = function(ev){
+      try{
+        const obj = JSON.parse(ev.target.result);
+        if(!confirm('Import will replace current data. Continue?')) return;
+        state = obj;
+        saveState(state);
+        sessionStorage.removeItem('mini_social_user');
+        renderAll();
+        alert('Imported.');
+      } catch(err){ alert('Invalid file.'); }
+    };
+    fr.readAsText(f);
+  };
+  input.click();
+};
+document.getElementById('resetBtn').onclick = ()=>{
+  if(!confirm('Reset app and clear all data?')) return;
+  state = { users:[], sessions:{}, posts:[], settings:{}, createdAt: now() };
+  saveState(state);
+  sessionStorage.removeItem('mini_social_user');
+  renderAll();
+};
+
+/* ---------- Helpers & initial render ---------- */
+function renderStats(){
+  statsArea.innerHTML = `<div><strong>${state.users.length}</strong> users</div><div style="margin-top:6px"><strong>${state.posts.length}</strong> posts</div>`;
+}
+function escapeHtml(s){ if(!s) return ''; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;') }
+clearComposerBtn.onclick = ()=>{ postText.value=''; postImageInput.value=''; };
+
+publishBtn.onclick = publishPost;
+
+function renderAll(){ renderAuth(); renderLeft(); renderFeed(); renderStats(); }
+renderAll();
+
+/* ---------- Seed optional demo content if empty (only first-run) ---------- */
+(function seed(){
+  if(state.posts.length===0 && state.users.length===0){
+    const u1 = { id: uid('u'), name: 'Alice', email: 'alice@example.com' };
+    const u2 = { id: uid('u'), name: 'Bob', email: 'bob@example.com' };
+    const demoPosts = [
+      { id: uid('post'), authorId: u1.id, authorName: u1.name, content: "Hello! This is a demo post. Welcome to Mini Social.", image: null, createdAt: now(), likes: [u2.id], comments: [{id:uid('c'), userId:u2.id, userName:u2.name, text:'Great!', createdAt: now()}] },
+      { id: uid('post'), authorId: u2.id, authorName: u2.name, content: "You can post text and images. Try it out!", image: null, createdAt: now(), likes: [], comments: [] }
+    ];
+    state.users.push(u1,u2);
+    state.posts = demoPosts;
+    saveState(state);
+    renderAll();
+  }
+})();
+</script>
+</body>
+</html>
